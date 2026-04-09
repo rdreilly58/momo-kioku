@@ -44,7 +44,7 @@ momo-kioku solves this by:
 ┌─────────────────────────────────────────────────────────────────┐
 │                       User Interface Layer                       │
 ├─────────────────────────────────────────────────────────────────┤
-│  FastFindApp (Menu Bar)  │  fast-find.sh (CLI)  │  memory_search │
+│  FastFindApp (Menu Bar)  │  total-recall-search (CLI) │  memory_search │
 └──────────────┬───────────────────────┬──────────────────────────┘
                │                       │
 ┌──────────────┴───────────────────────┴──────────────────────────┐
@@ -102,16 +102,16 @@ momo-kioku solves this by:
 
 5. **Intelligent Recall** (Search Layer)
    - User queries via menu bar, CLI, or programmatic API
-   - Matched via keyword (fast-find) or semantic (memory_search)
+   - Matched via keyword (total-recall-search) or semantic (memory_search)
    - Results ranked by relevance and recency
 
 ### Recall Types Supported
 
 | Type | Implementation | Speed | Use Case |
 |------|---|---|---|
-| **Keyword** | mdfind / find / grep | ⚡ Fast | "Find files with 'project' in name" |
-| **Semantic** | LLM embeddings + memory_search | 🔍 Medium | "Find notes about OpenClaw architecture" |
-| **Content-Based** | Vector similarity | 🔍 Medium | "Find similar code patterns" |
+| **Keyword** | `total-recall-search` (`mdfind`/`find`/`grep`) | ⚡ Fast | "Find files with 'project' in name" |
+| **Semantic** | `total-recall-search` (LLM embeddings) | 🔍 Medium | "Find notes about OpenClaw architecture" |
+| **Content-Based** | `total-recall-search` (Vector similarity) | 🔍 Medium | "Find similar code patterns" |
 | **Activity-Based** | Observer + temporal patterns | 📅 Contextual | "What did I work on yesterday?" |
 
 ---
@@ -129,23 +129,52 @@ momo-kioku solves this by:
 - 🌙 **Dark mode** — Automatic support
 - 🖱️ **Context menu** — Open, reveal, copy path, preview
 
-### fast-find.sh (CLI)
+### total-recall-search (CLI)
+
+The primary command-line interface for intelligent search and recall.
+
 ```bash
-# Global search
-bash ~/scripts/fast-find.sh "query"
+# Basic auto-mode search (mix of keyword/semantic)
+$ total-recall-search "openclaw architecture deep dive"
+
+# Keyword-only search
+$ total-recall-search "total_recall_search.py" --type keyword
+
+# Semantic-only search
+$ total-recall-search "how to deploy agents" --type semantic
 
 # Limit results
-bash ~/scripts/fast-find.sh "query" 20
+$ total-recall-search "python script" --limit 5
 
-# Directory-scoped search
-bash ~/scripts/fast-find.sh "query" 20 ~/Documents
+# Search in a specific directory
+$ total-recall-search "swiftui project" --path ~/Projects/FastFindApp
+
+# Detailed output with backend info and latency
+$ total-recall-search "Redrafter speculative decoding" --verbose
+
+# Explain result ranking (why a result is shown)
+$ total-recall-search "Leidos strategy" --explain
+
+# Search custom directories for indexing on the fly (for semantic search)
+$ total-recall-search "my new ideas" --index-dir ~/Notes/Ideas --type semantic
+
+# Quick, keyword-only search (max 2 seconds)
+$ total-recall-search "important document" --quick
+
+# Configure minimum semantic score threshold
+$ total-recall-search "AI safety" --min-score 0.6
 ```
 
-Features:
-- Hybrid search (mdfind + find fallback)
-- Configurable result limits
-- Directory-scoped or global
-- Optimized for both indexed and non-indexed paths
+**Features:**
+- **Intelligent Auto-Mode**: Dynamically switches between keyword and semantic search based on query patterns and relevance. Uses a two-pass heuristic for accuracy.
+- **Robust Keyword Fallback**: `momo-kioku-search` → `fast-find-improved.sh` → filesystem `grep` ensures no file is missed.
+- **Configurable Semantic Threshold**: Adjust `--min-score` to filter results by relevance or use dynamic thresholding.
+- **Relevance-Weighted Merging**: Results from different search types are intelligently interleaved using Borda Count voting for diverse and relevant output.
+- **Performance Optimization**: Includes request caching (5-minute TTL) and a `--quick` mode for ultra-fast keyword-only searches.
+- **On-the-Fly Indexing**: `--index-dir` allows temporary indexing of custom directories for semantic search without modifying global Observer settings.
+- **Verbose Output**: `--verbose` flag provides insights into which backend was used, confidence scores, and latency.
+- **Explain Ranking**: `--explain` flag shows the reasoning behind result ordering and scoring.
+- **Memory Pruning**: `--prune-old <days>` flag to remove old observations (e.g., `total-recall-search --prune-old 90`).
 
 ### Observer (Indexing)
 - ✅ Runs every 15 minutes
@@ -153,6 +182,8 @@ Features:
 - ✅ Extracts text from documents, code, notes
 - ✅ Feeds content to LLM for summarization
 - ✅ Stores observations in memory
+- ✅ **Incremental Indexing**: Tracks file modification times (`mtimes`) to re-embed only changed files, reducing processing overhead.
+- ✅ **Configurable Pruning**: `total-recall-search --prune-old <days>` can be run by cron for automatic memory management.
 
 ### Reflector (Synthesis)
 - ✅ Runs hourly
@@ -192,14 +223,14 @@ Once launched:
 - Press **⌘⇧F** to activate search
 - Customize in Preferences
 
-### 2. Set Up fast-find.sh
+### 2. Set Up total-recall-search (CLI)
 
 ```bash
-# Make it executable
-chmod +x ~/.openclaw/workspace/scripts/fast-find.sh
+# Ensure the launcher script is executable and in your PATH
+chmod +x ~/bin/total-recall-search
 
 # Test it
-bash ~/.openclaw/workspace/scripts/fast-find.sh "Documents" 10
+total-recall-search "OpenClaw"
 ```
 
 ### 3. Configure Total Recall
@@ -264,23 +295,29 @@ Update `~/.openclaw/config.json`:
    - **Click folder icon** — Change search directory
    - **Preferences** — Configure defaults
 
-### Command Line (fast-find.sh)
+### Command Line (total-recall-search)
 
 ```bash
-# Basic search
-$ bash ~/.openclaw/workspace/scripts/fast-find.sh "python"
+# Basic auto-mode search
+$ total-recall-search "latest updates on OpenClaw features"
 
-# Limit to 5 results
-$ bash ~/.openclaw/workspace/scripts/fast-find.sh "python" 5
+# Keyword-only search for a specific script
+$ total-recall-search "total_recall_search.py" --type keyword --verbose
 
-# Search in ~/Projects
-$ bash ~/.openclaw/workspace/scripts/fast-find.sh "swift" 10 ~/Projects
+# Semantic search for a concept, with a higher minimum score
+$ total-recall-search "optimizing LLM inference on M4" --type semantic --min-score 0.7
 
-# Search in nested directory
-$ bash ~/.openclaw/workspace/scripts/fast-find.sh "momo-akira" 20 ~/Projects
+# Quick search for a document in a specific project
+$ total-recall-search "project proposal" --path ~/Projects/Leidos --quick
 
-# Use in scripts
-find_files=$(bash ~/.openclaw/workspace/scripts/fast-find.sh "$query" 20)
+# Search a temporary directory for semantic indexing
+$ total-recall-search "client feedback" --index-dir ~/Downloads/ClientReviews --type semantic --explain
+
+# Prune observations older than 120 days
+$ total-recall-search --prune-old 120
+
+# View detailed output for a query
+$ total-recall-search "Redrafter benchmark results" --verbose
 ```
 
 ### Programmatic Access (memory_search)
@@ -334,7 +371,7 @@ In FastFindApp Preferences:
 
 In CLI:
 ```bash
-bash ~/.openclaw/workspace/scripts/fast-find.sh "query" 50  # 50 results
+$ total-recall-search "query" --limit 50  # 50 results
 ```
 
 ### Memory Backend Weights
@@ -355,56 +392,39 @@ Fine-tune semantic search in `~/.openclaw/config.json`:
 
 ## 🔧 Architecture Details
 
-### fast-find.sh Logic
+### total-recall-search Logic
 
-```bash
-if [ -n "$directory" ]; then
-  # Directory-scoped: use 'find' for accuracy on non-indexed paths
-  find "$directory" -type f \( -name "*$query*" -o -exec grep -l "$query" {} \; \) | head -n "$limit"
-else
-  # Global: use 'mdfind' (Spotlight) for speed
-  mdfind "$query" | head -n "$limit"
-fi
-```
+The `total-recall-search` tool (implemented in `total_recall_search.py`) orchestrates a sophisticated search process:
 
-**Why hybrid?**
-- `mdfind` is faster (indexed) but doesn't work on non-indexed directories
-- `find` is slower but works everywhere
-- Combination gives speed when possible, reliability always
+1.  **Query Classification**: An intelligent heuristic analyzes the query to determine if it's primarily `keyword` (e.g., filenames, specific terms) or `semantic` (e.g., concepts, explanations).
+    -   **Two-Pass Heuristic**: First uses regex patterns; if ambiguous, performs a quick keyword check to refine classification.
 
-### index_files_for_memory.py
+2.  **Search Execution**: Based on classification, it executes one or both search backends:
+    -   **Keyword Search**: Prioritizes `momo-kioku-search` for speed, with robust fallbacks to `fast-find-improved.sh` (for better indexing of new files) and direct filesystem `grep` as a last resort.
+    -   **Semantic Search**: Uses local `sentence-transformers` models for vector embeddings to find conceptually similar content.
 
-1. Walks target directories
-2. Identifies file types:
-   - Text: `.md`, `.txt`, `.py`, `.js`, `.swift`, etc.
-   - Documents: `.pdf`, `.docx`, `.rtf`
-   - Code: All programming languages
-3. Extracts content:
-   - Text files: read directly
-   - PDFs/DOCX: use `textutil` (macOS CLI)
-4. Outputs JSON:
-   ```json
-   {
-     "path": "/Users/rreilly/Documents/file.md",
-     "content_snippet": "First 500 chars of content..."
-   }
-   ```
+3.  **Result Filtering & Merging**:
+    -   **Adaptive Thresholding**: Semantic results are filtered by a configurable `--min-score` (default 0.4), with dynamic adjustment if initial results are too sparse.
+    -   **Relevance-Weighted Interleaving**: When both keyword and semantic results are available, they are merged using a Borda Count voting system. This balances exact matches with conceptual relevance and promotes diversity.
+    -   **Diversity Promotion**: Ensures results aren't overly clustered from a single source.
 
-### observer-agent.sh Integration
+4.  **Performance & Feedback**:
+    -   **Caching**: Caches recent search results (5-minute TTL) for instant re-queries.
+    -   **Quick Mode**: `--quick` flag limits searches to keyword only, with a 2-second timeout for rapid responses.
+    -   **Verbose Output**: `--verbose` provides details on backend usage, confidence, and latency for debugging.
+    -   **Explain Mode**: `--explain` flag offers insights into why certain results were ranked higher.
 
-The Observer:
-1. Calls `index_files_for_memory.py`
-2. Parses JSON output
-3. Formats file content as `[FILE] /path: content...`
-4. Appends to temporary message buffer
-5. Sends combined buffer (sessions + files) to LLM
-6. LLM generates observations
-7. Deduplicates against existing memory
-8. Appends to `memory/observations.md`
+### Observer (Indexing) Enhancements
+
+Beyond its core function of scanning directories and summarizing content via LLMs, the Observer now features:
+
+-   **Incremental Indexing**: It intelligently tracks file modification times (`mtime`). Only files that have changed since the last run are re-processed and re-embedded, drastically reducing overhead.
+-   **On-the-Fly Indexing for `--index-dir`**: The `total-recall-search` CLI can temporarily index specified directories for semantic searches, without affecting the Observer's scheduled global scan.
+-   **Memory Pruning**: The `total-recall-search --prune-old <days>` command allows scheduled cleanup of old observations (e.g., via cron), helping to manage memory usage and relevance over time.
 
 ### Memory Search Performance
 
-- **Latency**: 50–200ms (local embedding)
+- **Latency**: 50–200ms (local embedding for semantic, near instant for keyword)
 - **Accuracy**: ~95% relevance (sentence-transformers)
 - **Recall**: Hybrid search (vector + text) catches both semantic and exact matches
 
@@ -445,6 +465,7 @@ bash ~/.openclaw/workspace/skills/total-recall/scripts/observer-agent.sh
 **Solutions**:
 - Use directory-scoped search (faster than global)
 - Reduce result limit (FastFindApp Preferences)
+- Use the `--quick` flag for keyword-only searches
 - Check system load: `top` or Activity Monitor
 - Rebuild Spotlight index: `mdutil -i on ~/Documents`
 
